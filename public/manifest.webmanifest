@@ -1,0 +1,18 @@
+{
+  "name": "ApexHabit OS - Superhuman Mode",
+  "short_name": "ApexHabit",
+  "description": "Smart Habit Tracker with Calendar Sync, Anti-Procrastination Circuits, and Phone Notifications",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
