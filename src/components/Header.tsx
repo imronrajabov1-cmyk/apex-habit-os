@@ -39,11 +39,11 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   // Level title calculation
   const getLevelInfo = (xp: number) => {
-    if (xp < 300) return { title: 'Dopamine Detective', nextXp: 300, minXp: 0, level: 1 };
-    if (xp < 800) return { title: 'Momentum Builder', nextXp: 800, minXp: 300, level: 2 };
-    if (xp < 1600) return { title: 'Disciplined Monk', nextXp: 1600, minXp: 800, level: 3 };
-    if (xp < 2800) return { title: 'Focus Machine', nextXp: 2800, minXp: 1600, level: 4 };
-    return { title: 'Apex Superhuman', nextXp: 5000, minXp: 2800, level: 5 };
+    if (xp < 300) return { title: 'Детектив дофамина', nextXp: 300, minXp: 0, level: 1 };
+    if (xp < 800) return { title: 'Строитель импульса', nextXp: 800, minXp: 300, level: 2 };
+    if (xp < 1600) return { title: 'Дисциплинированный монах', nextXp: 1600, minXp: 800, level: 3 };
+    if (xp < 2800) return { title: 'Машина фокуса', nextXp: 2800, minXp: 1600, level: 4 };
+    return { title: 'Высший сверхчеловек', nextXp: 5000, minXp: 2800, level: 5 };
   };
 
   const levelInfo = getLevelInfo(stats.xp);
@@ -67,10 +67,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="flex items-center space-x-2">
                   <h1 className="text-xl font-bold tracking-tight text-white m-0">ApexHabit OS</h1>
                   <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-indigo-950 text-indigo-300 border border-indigo-700/50">
-                    Superhuman Mode
+                    Режим Сверхчеловека
                   </span>
                 </div>
-                <p className="text-xs text-slate-400">Anti-procrastination protocol & smart grid</p>
+                <p className="text-xs text-slate-400">Протокол против прокрастинации и умная сетка</p>
               </div>
             </div>
 
@@ -78,10 +78,10 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenPanic}
               className="md:hidden flex items-center space-x-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-red-600 to-pink-600 text-white shadow-md animate-pulse-glow"
-              title="Anti-Procrastination Emergency Circuit"
+              title="Экстренный выход из ступора"
             >
               <Zap className="w-3.5 h-3.5" />
-              <span>UNSTUCK</span>
+              <span>ВЫЙТИ ИЗ СТУПОРА</span>
             </button>
           </div>
 
@@ -91,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="flex-1 min-w-[160px]">
               <div className="flex justify-between items-center mb-1">
                 <span className="font-semibold text-indigo-400">
-                  Lvl {levelInfo.level}: <span className="text-slate-200">{levelInfo.title}</span>
+                  Ур. {levelInfo.level}: <span className="text-slate-200">{levelInfo.title}</span>
                 </span>
                 <span className="text-slate-400 font-mono">{stats.xp} / {levelInfo.nextXp} XP</span>
               </div>
@@ -106,16 +106,16 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Streak Counter */}
             <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300">
               <Flame className="w-4 h-4 text-amber-400 fill-amber-400/30" />
-              <span className="font-bold">{stats.currentStreak}d Streak</span>
+              <span className="font-bold">Серия: {stats.currentStreak} дн.</span>
             </div>
 
             {/* Streak Shield */}
             <div 
               className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
-              title="Streak Shields protect your streak if you miss a single day"
+              title="Щиты серии защищают прогресс, если вы пропустите один день"
             >
               <Shield className="w-4 h-4 text-emerald-400 fill-emerald-400/20" />
-              <span className="font-semibold">{stats.streakFreezes} Shields</span>
+              <span className="font-semibold">Щиты: {stats.streakFreezes}</span>
             </div>
           </div>
 
@@ -125,37 +125,37 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenPanic}
               className="hidden md:flex items-center space-x-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white shadow-md shadow-rose-900/40 transition active:scale-95 animate-pulse-glow"
-              title="3-Minute Anti-Procrastination Circuit Breaker"
+              title="3-минутный протокол выхода из прокрастинации"
             >
               <Zap className="w-4 h-4" />
-              <span>UNSTUCK NOW</span>
+              <span>ВЫЙТИ ИЗ СТУПОРА</span>
             </button>
 
             {/* Focus Timer */}
             <button
               onClick={onOpenTimer}
               className="flex items-center space-x-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-              title="Pomodoro & Ambient Focus Timer"
+              title="Таймер фокуса и Помодоро"
             >
               <Timer className="w-4 h-4 text-indigo-400" />
-              <span className="hidden sm:inline">Timer</span>
+              <span className="hidden sm:inline">Таймер</span>
             </button>
 
             {/* Calendar Sync (.ics download) */}
             <button
               onClick={onDownloadIcs}
               className="flex items-center space-x-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-              title="Export all habits to Apple/Google/Outlook Calendar (.ics)"
+              title="Экспортировать привычки в календарь (.ics)"
             >
               <Calendar className="w-4 h-4 text-emerald-400" />
-              <span className="hidden sm:inline">Sync Cal</span>
+              <span className="hidden sm:inline">Календарь</span>
             </button>
 
             {/* Notifications */}
             <button
               onClick={onOpenNotifications}
               className="p-1.5 text-slate-300 hover:text-white rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition"
-              title="Notification Settings & Phone Test Alert"
+              title="Настройки уведомлений"
             >
               <Bell className="w-4 h-4 text-amber-400" />
             </button>
@@ -164,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenBackup}
               className="p-1.5 text-slate-300 hover:text-white rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition"
-              title="Data Backup & Export"
+              title="Резервное копирование и сброс"
             >
               <Database className="w-4 h-4 text-sky-400" />
             </button>
@@ -173,10 +173,10 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onAddHabit}
               className="flex items-center space-x-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow transition"
-              title="Add New Custom Habit"
+              title="Добавить новую привычку"
             >
               <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Add Habit</span>
+              <span className="hidden sm:inline">Добавить</span>
             </button>
           </div>
 
@@ -194,7 +194,7 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <Layers className="w-4 h-4" />
-              <span>Today Focus</span>
+              <span>Фокус дня</span>
             </button>
 
             <button
@@ -206,8 +206,8 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <LayoutGrid className="w-4 h-4" />
-              <span>Monthly Master Grid</span>
-              <span className="text-[10px] bg-slate-700/60 text-indigo-300 px-1.5 py-0.2 rounded">Sheet</span>
+              <span>Сетка на месяц</span>
+              <span className="text-[10px] bg-slate-700/60 text-indigo-300 px-1.5 py-0.2 rounded">Таблица</span>
             </button>
 
             <button
@@ -219,12 +219,10 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <CalendarClock className="w-4 h-4" />
-              <span>Time-Blocking</span>
+              <span>Тайм-блокинг</span>
             </button>
-          </nav>
-
-          <div className="hidden sm:block text-xs text-slate-400">
-            {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+          </nav>           <div className="hidden sm:block text-xs text-slate-400">
+            {new Date().toLocaleDateString('ru-RU', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
           </div>
         </div>
 
@@ -232,3 +230,4 @@ export const Header: React.FC<HeaderProps> = ({
     </header>
   );
 };
+                  
