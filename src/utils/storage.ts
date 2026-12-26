@@ -2,6 +2,18 @@ import type { Habit, HabitHistory, UserStats, NotificationSchedule } from '../ty
 
 export const DEFAULT_HABITS: Habit[] = [
   {
+    id: 'habit-0',
+    number: 0,
+    name: 'Ежедневный вход на сайт и сверка целей',
+    category: 'morning',
+    type: 'boolean',
+    scheduledTime: '05:30',
+    description: 'Зайти в трекер, посмотреть задачи на день и поставить первую галочку.',
+    microStep: 'Открыть приложение и отметить вход.',
+    color: '#22c55e',
+    createdAt: '2026-01-01',
+  },
+  {
     id: 'habit-1',
     number: 1,
     name: 'Подъём на Фаджр вовремя',
@@ -128,9 +140,8 @@ export const DEFAULT_HABITS: Habit[] = [
     createdAt: '2026-01-01',
   },
 ];
-
 const STORAGE_KEYS = {
-  HABITS: 'superhuman_habits_list_v3',
+  HABITS: 'superhuman_habits_list_v4',
   HISTORY: 'superhuman_habit_history_v1',
   STATS: 'superhuman_user_stats_v1',
   NOTIFICATIONS: 'superhuman_notification_schedule_v1',
@@ -272,4 +283,3 @@ export function importBackupJson(jsonString: string): boolean {
     return false;
   }
 }
-
