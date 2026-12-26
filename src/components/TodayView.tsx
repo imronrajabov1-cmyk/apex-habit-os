@@ -16,8 +16,8 @@ import {
   Minus, 
   Sun, 
   BookOpen, 
-  Briefcase, 
-  Moon 
+  Moon,
+  Pencil
 } from 'lucide-react';
 
 interface TodayViewProps {
@@ -26,6 +26,7 @@ interface TodayViewProps {
   onToggleHabitDay: (habitId: string, dateKey: string) => void;
   onUpdateReductionCount: (habitId: string, dateKey: string, newCount: number) => void;
   onStartTimerForHabit: (habitId: string) => void;
+  onEditHabit: (habit: Habit) => void;
   onOpenPanic: () => void;
   onAddXp: (amount: number) => void;
 }
@@ -36,6 +37,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onToggleHabitDay,
   onUpdateReductionCount,
   onStartTimerForHabit,
+  onEditHabit,
   onOpenPanic,
   onAddXp,
 }) => {
@@ -46,7 +48,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const completedHabits = habits.filter((h) => {
     if (h.type === 'reduction') {
       const count = todayRecord[h.id]?.count ?? 0;
-      return count <= (h.reductionLimit ?? 1);
+      return count >= (h.reductionLimit ?? 1);
     }
     return !!todayRecord[h.id]?.completed;
   });
@@ -57,7 +59,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   // Find "Next Best Action" (first incomplete habit)
   const nextBestHabit = habits.find((h) => {
-    if (h.type === 'reduction') return false;
+    if (h.type === 'reduction') {
+      const count = todayRecord[h.id]?.count ?? 0;
+      return count < (h.reductionLimit ?? 1);
+    }
     return !todayRecord[h.id]?.completed;
   });
 
@@ -69,7 +74,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
       playHabitCompleteSound();
       onAddXp(50);
 
-      // Check if all are now completed
       if (completedHabits.length + 1 >= habits.length) {
         playLevelUpSound();
         confetti({
@@ -85,7 +89,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const handleIncrementReduction = (habit: Habit) => {
     const current = todayRecord[habit.id]?.count ?? 0;
     const next = current + 1;
+    const target = habit.reductionLimit ?? 1;
     onUpdateReductionCount(habit.id, todayKey, next);
+    if (current < target && next >= target) {
+      playHabitCompleteSound();
+      onAddXp(50);
+    }
   };
 
   const handleDecrementReduction = (habit: Habit) => {
@@ -97,26 +106,26 @@ export const TodayView: React.FC<TodayViewProps> = ({
   // Group habits by category
   const morningHabits = habits.filter((h) => h.category === 'morning' || h.category === 'mindfulness');
   const learningHabits = habits.filter((h) => h.category === 'learning');
-  const careerHabits = habits.filter((h) => h.category === 'career');
   const nightHabits = habits.filter((h) => h.category === 'health' || h.category === 'night');
 
   const renderHabitCard = (habit: Habit) => {
-    const isCompleted = !!todayRecord[habit.id]?.completed;
     const isReduction = habit.type === 'reduction';
     const reductionCount = todayRecord[habit.id]?.count ?? 0;
-    const isReductionUnderLimit = isReduction && reductionCount <= (habit.reductionLimit ?? 1);
+    const isCompleted = isReduction
+      ? reductionCount >= (habit.reductionLimit ?? 1)
+      : !!todayRecord[habit.id]?.completed;
 
     return (
       <div
         key={habit.id}
         className={`relative p-4 rounded-2xl border transition-all duration-200 ${
-          isCompleted || (isReduction && isReductionUnderLimit && reductionCount > 0)
+          isCompleted
             ? 'bg-slate-900/60 border-emerald-500/30'
             : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 shadow-md'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
-          {/* Checkbox / Action Trigger */}
+          {/* Checkbox / Counter Trigger */}
           <div className="flex items-start space-x-3 flex-1 min-w-0">
             {!isReduction ? (
               <button
@@ -139,7 +148,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   <Minus className="w-3.5 h-3.5" />
                 </button>
                 <span className={`font-mono text-xs px-1.5 font-bold ${
-                  reductionCount <= (habit.reductionLimit ?? 1) ? 'text-emerald-400' : 'text-rose-400'
+                  reductionCount >= (habit.reductionLimit ?? 1) ? 'text-emerald-400' : 'text-amber-300'
                 }`}>
                   {reductionCount} / {habit.reductionLimit ?? 1}
                 </span>
@@ -165,7 +174,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
 
               {habit.description && (
-                <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{habit.description}</p>
+                <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">{habit.description}</p>
               )}
 
               {/* 2-Minute Micro-Step hint */}
@@ -178,7 +187,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
           </div>
 
-          {/* Quick Actions (Timer & Calendar) */}
+          {/* Quick Actions (Edit, Timer & Calendar) */}
           <div className="flex items-center space-x-1 shrink-0">
             {habit.scheduledTime && (
               <span className="text-[11px] text-slate-400 font-mono flex items-center mr-1">
@@ -186,6 +195,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 {habit.scheduledTime}
               </span>
             )}
+
+            {/* Edit Habit / Target button */}
+            <button
+              onClick={() => onEditHabit(habit)}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition"
+              title="Изменить цель / количество повторов"
+            >
+              <Pencil className="w-3.5 h-3.5 text-amber-400" />
+            </button>
 
             {/* Focus Timer Launch Button */}
             {habit.type === 'timer' && (
@@ -213,7 +231,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
       </div>
     );
   };
-
   return (
     <div className="space-y-6">
       
@@ -229,7 +246,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               Выполнено {completedHabits.length} из {habits.length} привычек
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              «Действие лечит страх. Бездействие порождает сомнения и прокрастинацию».
+              «Самые любимые дела перед Аллахом — те, которые совершаются постоянно, даже если их немного».
             </p>
           </div>
 
@@ -244,7 +261,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 className="w-full h-full rounded-xl bg-gradient-to-tr from-indigo-600 to-pink-500 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-600/40"
               >
                 {completionPercent === 100 ? '👑 100%' : `${completedHabits.length}/${habits.length}`}
-               </div>
+              </div>
             </div>
           </div>
         </div>
@@ -258,7 +275,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </div>
 
-      {/* "NEXT BEST ACTION" CARD (Anti-Procrastination Hero) */}
+      {/* "NEXT BEST ACTION" CARD */}
       {nextBestHabit && (
         <div className="bg-gradient-to-r from-rose-950/60 via-slate-900 to-indigo-950/60 border border-rose-800/40 rounded-3xl p-5 shadow-xl">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -298,25 +315,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 </button>
               )}
 
-              <button
-                onClick={() => handleToggle(nextBestHabit)}
-                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow transition"
-                title="Отметить выполненным"
-              >
-                <Check className="w-4 h-4 stroke-[3]" />
-              </button>
+              {nextBestHabit.type !== 'reduction' && (
+                <button
+                  onClick={() => handleToggle(nextBestHabit)}
+                  className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow transition"
+                  title="Отметить выполненным"
+                >
+                  <Check className="w-4 h-4 stroke-[3]" />
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* SECTION 1: Morning Routine & Mindfulness */}
+      {/* SECTION 1: Morning & Obligatory Worship */}
       {morningHabits.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center space-x-2 text-amber-400">
             <Sun className="w-5 h-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              Утренний протокол (07:30 - 08:30)
+              Утро и обязательное поклонение
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -325,13 +344,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       )}
 
-      {/* SECTION 2: Skill Acquisition & Deep Focus */}
+      {/* SECTION 2: Quran & Arabic */}
       {learningHabits.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center space-x-2 text-indigo-400">
             <BookOpen className="w-5 h-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              Английский язык и мудрость
+              Коран и арабский язык (Цель: 400 слов)
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -340,28 +359,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       )}
 
-      {/* SECTION 3: High Leverage Career & Revenue */}
-      {careerHabits.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center space-x-2 text-rose-400">
-            <Briefcase className="w-5 h-5" />
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              Высокий доход и поиск клиентов
-            </h3>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {careerHabits.map(renderHabitCard)}
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 4: Fortitude, Dopamine Control & Night */}
+      {/* SECTION 3: Nafs Purification & Night */}
       {nightHabits.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center space-x-2 text-purple-400">
             <Moon className="w-5 h-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              Дисциплина, отказ от вредного и стойкость
+              Воспитание нафса, благочестие и защита от харама
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -373,4 +377,3 @@ export const TodayView: React.FC<TodayViewProps> = ({
     </div>
   );
 };
- 
