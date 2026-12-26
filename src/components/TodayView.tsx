@@ -134,7 +134,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <button
                   onClick={() => handleDecrementReduction(habit)}
                   className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700"
-                  title="Decrease"
+                  title="Уменьшить"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -146,7 +146,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <button
                   onClick={() => handleIncrementReduction(habit)}
                   className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700"
-                  title="Increase"
+                  title="Увеличить"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -172,7 +172,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               {habit.microStep && !isCompleted && (
                 <div className="mt-2 text-[11px] text-indigo-300 bg-indigo-950/40 border border-indigo-800/30 px-2 py-1 rounded-lg inline-flex items-center space-x-1">
                   <Sparkles className="w-3 h-3 text-indigo-400 shrink-0" />
-                  <span>2-Min Rule: "{habit.microStep}"</span>
+                  <span>Правило 2 минут: «{habit.microStep}»</span>
                 </div>
               )}
             </div>
@@ -192,7 +192,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button
                 onClick={() => onStartTimerForHabit(habit.id)}
                 className="p-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition"
-                title={`Start ${habit.targetMinutes || 25}m Focus Timer`}
+                title={`Запустить таймер на ${habit.targetMinutes || 25} мин`}
               >
                 <Timer className="w-4 h-4" />
               </button>
@@ -204,7 +204,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700 transition"
-              title="Add recurring reminder to Google Calendar"
+              title="Добавить напоминание в Google Календарь"
             >
               <Calendar className="w-4 h-4 text-emerald-400" />
             </a>
@@ -223,13 +223,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div>
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-semibold mb-2">
               <Flame className="w-3.5 h-3.5 text-amber-400 fill-amber-400/40" />
-              <span>Today's Execution Protocol</span>
+              <span>Протокол выполнения на сегодня</span>
             </div>
             <h2 className="text-2xl font-black text-white tracking-tight">
-              {completedHabits.length} of {habits.length} Habits Conquered
+              Выполнено {completedHabits.length} из {habits.length} привычек
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              "Action cures fear. Inaction breeds doubt and procrastination."
+              «Действие лечит страх. Бездействие порождает сомнения и прокрастинацию».
             </p>
           </div>
 
@@ -237,14 +237,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="flex items-center space-x-4">
             <div className="text-right">
               <span className="text-3xl font-mono font-black text-white">{completionPercent}%</span>
-              <span className="block text-[11px] text-slate-400 uppercase tracking-wider">Completion</span>
+              <span className="block text-[11px] text-slate-400 uppercase tracking-wider">Прогресс</span>
             </div>
             <div className="w-20 h-20 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center p-2">
               <div 
                 className="w-full h-full rounded-xl bg-gradient-to-tr from-indigo-600 to-pink-500 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-600/40"
               >
                 {completionPercent === 100 ? '👑 100%' : `${completedHabits.length}/${habits.length}`}
-              </div>
+               </div>
             </div>
           </div>
         </div>
@@ -268,13 +268,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-rose-400 block">
-                  Next Best Action (Zero Decision Fatigue)
+                  Следующее лучшее действие (без усталости от выбора)
                 </span>
                 <h3 className="text-lg font-bold text-white">
                   #{nextBestHabit.number} - {nextBestHabit.name}
                 </h3>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Micro-step starter: "{nextBestHabit.microStep || 'Start with 2 minutes'}"
+                  Микро-шаг для старта: «{nextBestHabit.microStep || 'Начните с 2 минут'}»
                 </p>
               </div>
             </div>
@@ -284,7 +284,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 onClick={onOpenPanic}
                 className="px-3.5 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-900/40 transition flex items-center space-x-1.5"
               >
-                <span>2-Min Starter</span>
+                <span>Старт за 2 мин</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
@@ -294,14 +294,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow transition flex items-center space-x-1.5"
                 >
                   <Timer className="w-3.5 h-3.5" />
-                  <span>Start {nextBestHabit.targetMinutes || 25}m</span>
+                  <span>Старт {nextBestHabit.targetMinutes || 25} мин</span>
                 </button>
               )}
 
               <button
                 onClick={() => handleToggle(nextBestHabit)}
                 className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow transition"
-                title="Mark Done"
+                title="Отметить выполненным"
               >
                 <Check className="w-4 h-4 stroke-[3]" />
               </button>
@@ -316,7 +316,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="flex items-center space-x-2 text-amber-400">
             <Sun className="w-5 h-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              Morning Protocol (07:30 - 08:30)
+              Утренний протокол (07:30 - 08:30)
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -331,7 +331,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="flex items-center space-x-2 text-indigo-400">
             <BookOpen className="w-5 h-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              English Mastery & Wisdom
+              Английский язык и мудрость
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -346,7 +346,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="flex items-center space-x-2 text-rose-400">
             <Briefcase className="w-5 h-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              High Leverage Revenue & Client Outreach
+              Высокий доход и поиск клиентов
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -361,7 +361,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="flex items-center space-x-2 text-purple-400">
             <Moon className="w-5 h-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              Discipline, Harm Reduction & Fortitude
+              Дисциплина, отказ от вредного и стойкость
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -373,3 +373,4 @@ export const TodayView: React.FC<TodayViewProps> = ({
     </div>
   );
 };
+ 
