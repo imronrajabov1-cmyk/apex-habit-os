@@ -31,10 +31,8 @@ export const App: React.FC = () => {
   const [stats, setStats] = useState<UserStats>(loadStats);
   const [notificationSchedule, setNotificationSchedule] = useState<NotificationSchedule>(loadNotificationSchedule);
 
-  // View state
   const [currentView, setCurrentView] = useState<'today' | 'spreadsheet' | 'schedule'>('today');
 
-  // Modals
   const [isPanicOpen, setIsPanicOpen] = useState<boolean>(false);
   const [isTimerOpen, setIsTimerOpen] = useState<boolean>(false);
   const [timerDefaultHabitId, setTimerDefaultHabitId] = useState<string>('');
@@ -43,57 +41,45 @@ export const App: React.FC = () => {
   const [isHabitEditOpen, setIsHabitEditOpen] = useState<boolean>(false);
   const [habitToEdit, setHabitToEdit] = useState<Habit | null>(null);
 
-  // Notification alert tracker (prevents re-alerting in same minute)
   const alertedKeysRef = useRef<Set<string>>(new Set());
 
-  // Persistence effects
-  useEffect(() => {
-    saveHabits(habits);
-  }, [habits]);
+  useEffect(() => { saveHabits(habits); }, [habits]);
+  useEffect(() => { saveHistory(history); }, [history]);
+  useEffect(() => { saveStats(stats); }, [stats]);
+  useEffect(() => { saveNotificationSchedule(notificationSchedule); }, [notificationSchedule]);
 
-  useEffect(() => {
-    saveHistory(history);
-  }, [history]);
-
-  useEffect(() => {
-    saveStats(stats);
-  }, [stats]);
-
-  useEffect(() => {
-    saveNotificationSchedule(notificationSchedule);
-  }, [notificationSchedule]);
-
-  // Periodic notification checker (every 30 seconds)
   useEffect(() => {
     const timer = setInterval(() => {
       checkScheduledHabitAlerts(habits, alertedKeysRef.current);
     }, 30000);
-
     return () => clearInterval(timer);
   }, [habits]);
-
-  // Streak verification on load
   useEffect(() => {
     const todayKey = getTodayDateString();
+    const loginBonusKey = `daily_login_bonus_${todayKey}`;
+    if (!localStorage.getItem(loginBonusKey)) {
+      localStorage.setItem(loginBonusKey, '1');
+      setStats((prev) => ({
+        ...prev,
+        xp: prev.xp + 25,
+      }));
+    }
+
     if (stats.lastActiveDate !== todayKey) {
-      // Check yesterday's activity
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
       const yesterdayKey = yesterday.toISOString().slice(0, 10);
       const yesterdayRecord = history[yesterdayKey] || {};
       const completedYesterday = habits.filter((h) => yesterdayRecord[h.id]?.completed).length;
 
-      // If yesterday missed and no freeze
       if (completedYesterday === 0 && stats.lastActiveDate < yesterdayKey) {
         if (stats.streakFreezes > 0) {
-          // Use a streak shield!
           setStats((prev) => ({
             ...prev,
             streakFreezes: prev.streakFreezes - 1,
             lastActiveDate: todayKey,
           }));
         } else {
-          // Reset streak to 1
           setStats((prev) => ({
             ...prev,
             currentStreak: 1,
@@ -109,7 +95,6 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Handlers
   const handleAddXp = (amount: number) => {
     setStats((prev) => {
       const newXp = prev.xp + amount;
@@ -131,14 +116,8 @@ export const App: React.FC = () => {
     setHistory((prev) => {
       const dayRecord = { ...(prev[dateKey] || {}) };
       const current = dayRecord[habitId] || { completed: false };
-      dayRecord[habitId] = {
-        ...current,
-        completed: !current.completed,
-      };
-      return {
-        ...prev,
-        [dateKey]: dayRecord,
-      };
+      dayRecord[habitId] = { ...current, completed: !current.completed };
+      return { ...prev, [dateKey]: dayRecord };
     });
   };
 
@@ -146,15 +125,8 @@ export const App: React.FC = () => {
     setHistory((prev) => {
       const dayRecord = { ...(prev[dateKey] || {}) };
       const current = dayRecord[habitId] || { completed: false };
-      dayRecord[habitId] = {
-        ...current,
-        count: newCount,
-        completed: newCount <= 1,
-      };
-      return {
-        ...prev,
-        [dateKey]: dayRecord,
-      };
+      dayRecord[habitId] = { ...current, count: newCount, completed: newCount >= 1 };
+      return { ...prev, [dateKey]: dayRecord };
     });
   };
 
@@ -164,8 +136,7 @@ export const App: React.FC = () => {
   };
 
   const handleTimerCompleteHabit = (habitId: string) => {
-    const todayKey = getTodayDateString();
-    handleToggleHabitDay(habitId, todayKey);
+    handleToggleHabitDay(habitId, getTodayDateString());
   };
 
   const handleSaveHabit = (newOrEditedHabit: Habit) => {
@@ -189,11 +160,8 @@ export const App: React.FC = () => {
     setStats(loadStats());
     setNotificationSchedule(loadNotificationSchedule());
   };
-
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
-      
-      {/* Top Header with Superhuman Progression */}
       <Header
         stats={stats}
         currentView={currentView}
@@ -212,7 +180,6 @@ export const App: React.FC = () => {
         onDownloadIcs={() => downloadIcsFile(habits)}
       />
 
-      {/* Main Viewport */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
         {currentView === 'today' && (
           <TodayView
@@ -221,6 +188,10 @@ export const App: React.FC = () => {
             onToggleHabitDay={handleToggleHabitDay}
             onUpdateReductionCount={handleUpdateReductionCount}
             onStartTimerForHabit={handleStartTimerForHabit}
+            onEditHabit={(habit) => {
+              setHabitToEdit(habit);
+              setIsHabitEditOpen(true);
+            }}
             onOpenPanic={() => setIsPanicOpen(true)}
             onAddXp={handleAddXp}
           />
@@ -243,44 +214,30 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>ApexHabit OS • Built to eliminate procrastination and cultivate Superhuman discipline</span>
+          <span>ApexHabit OS • Дисциплина и баракат</span>
           <div className="flex items-center space-x-3">
-            <button
-              onClick={() => setIsBackupOpen(true)}
-              className="hover:text-slate-300 transition"
-            >
-              Backup & Restore
+            <button onClick={() => setIsBackupOpen(true)} className="hover:text-slate-300 transition">
+              Резервная копия
             </button>
             <span>•</span>
-            <button
-              onClick={() => setIsNotificationsOpen(true)}
-              className="hover:text-slate-300 transition"
-            >
-              Alerts
+            <button onClick={() => setIsNotificationsOpen(true)} className="hover:text-slate-300 transition">
+              Уведомления
             </button>
             <span>•</span>
-            <button
-              onClick={() => downloadIcsFile(habits)}
-              className="hover:text-slate-300 transition"
-            >
-              Export .ics
+            <button onClick={() => downloadIcsFile(habits)} className="hover:text-slate-300 transition">
+              Скачать .ics
             </button>
           </div>
         </div>
       </footer>
 
-      {/* Modals */}
       <PanicModal
         isOpen={isPanicOpen}
         onClose={() => setIsPanicOpen(false)}
         habits={habits}
-        onCompleteHabit={(habitId) => {
-          const todayKey = getTodayDateString();
-          handleToggleHabitDay(habitId, todayKey);
-        }}
+        onCompleteHabit={(habitId) => handleToggleHabitDay(habitId, getTodayDateString())}
         onAddXp={handleAddXp}
       />
 
@@ -314,7 +271,6 @@ export const App: React.FC = () => {
         onResetToDefaults={handleResetToDefaults}
         onDataReloaded={handleDataReloaded}
       />
-
     </div>
   );
 };
