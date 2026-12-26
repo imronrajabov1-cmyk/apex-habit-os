@@ -178,3 +178,135 @@ export const App: React.FC = () => {
     setStats(loadStats());
     setNotificationSchedule(loadNotificationSchedule());
   };
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+      <Header
+        stats={stats}
+        currentView={currentView}
+        onViewChange={setCurrentView}
+        onOpenPanic={() => setIsPanicOpen(true)}
+        onOpenTimer={() => {
+          setTimerDefaultHabitId(habits[0]?.id || '');
+          setIsTimerOpen(true);
+        }}
+        onOpenNotifications={() => setIsNotificationsOpen(true)}
+        onOpenBackup={() => setIsBackupOpen(true)}
+        onAddHabit={() => {
+          setHabitToEdit(null);
+          setIsHabitEditOpen(true);
+        }}
+        onDownloadIcs={() => downloadIcsFile(habits)}
+      />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+        {currentView === 'today' && (
+          <TodayView
+            habits={habits}
+            history={history}
+            onToggleHabitDay={handleToggleHabitDay}
+            onUpdateReductionCount={handleUpdateReductionCount}
+            onStartTimerForHabit={handleStartTimerForHabit}
+            onEditHabit={(habit) => {
+              setHabitToEdit(habit);
+              setIsHabitEditOpen(true);
+            }}
+            onOpenPanic={() => setIsPanicOpen(true)}
+            onAddXp={handleAddXp}
+          />
+        )}
+
+        {currentView === 'spreadsheet' && (
+          <SpreadsheetGridView
+            habits={habits}
+            history={history}
+            onToggleHabitDay={handleToggleHabitDay}
+            onAddXp={handleAddXp}
+          />
+        )}
+
+        {currentView === 'analytics' && (
+          <AnalyticsView
+            habits={habits}
+            history={history}
+            stats={stats}
+            yearlyXpEarned={yearlyXpEarned}
+          />
+        )}
+
+        {currentView === 'rewards' && (
+          <RewardsView
+            currentXp={stats.xp}
+            onSpendXp={handleSpendXp}
+          />
+        )}
+
+        {currentView === 'schedule' && (
+          <TimeBlockingView
+            habits={habits}
+            onStartTimerForHabit={handleStartTimerForHabit}
+          />
+        )}
+      </main>
+
+      <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>ApexHabit OS • Дисциплина и баракат</span>
+          <div className="flex items-center space-x-3">
+            <button onClick={() => setIsBackupOpen(true)} className="hover:text-slate-300 transition">
+              Резервная копия
+            </button>
+            <span>•</span>
+            <button onClick={() => setIsNotificationsOpen(true)} className="hover:text-slate-300 transition">
+              Уведомления
+            </button>
+            <span>•</span>
+            <button onClick={() => downloadIcsFile(habits)} className="hover:text-slate-300 transition">
+              Скачать .ics
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <PanicModal
+        isOpen={isPanicOpen}
+        onClose={() => setIsPanicOpen(false)}
+        habits={habits}
+        onCompleteHabit={(habitId) => handleToggleHabitDay(habitId, getTodayDateString())}
+        onAddXp={handleAddXp}
+      />
+
+      <FocusTimerModal
+        isOpen={isTimerOpen}
+        onClose={() => setIsTimerOpen(false)}
+        habits={habits}
+        defaultHabitId={timerDefaultHabitId}
+        onCompleteHabit={handleTimerCompleteHabit}
+        onAddXp={handleAddXp}
+      />
+
+      <NotificationSettingsModal
+        isOpen={isNotificationsOpen}
+        onClose={() => setIsNotificationsOpen(false)}
+        schedule={notificationSchedule}
+        onSaveSchedule={setNotificationSchedule}
+      />
+
+      <HabitEditModal
+        isOpen={isHabitEditOpen}
+        onClose={() => setIsHabitEditOpen(false)}
+        habitToEdit={habitToEdit}
+        onSaveHabit={handleSaveHabit}
+        nextNumber={habits.length + 1}
+      />
+
+      <BackupModal
+        isOpen={isBackupOpen}
+        onClose={() => setIsBackupOpen(false)}
+        onResetToDefaults={handleResetToDefaults}
+        onDataReloaded={handleDataReloaded}
+      />
+    </div>
+  );
+};
+
+export default App;
