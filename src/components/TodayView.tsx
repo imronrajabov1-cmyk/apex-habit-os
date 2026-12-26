@@ -1,321 +1,360 @@
-import React, { useState, useEffect, useRef } from 'react';
-import type { Habit, HabitHistory, UserStats, NotificationSchedule } from './types/habit';
+import React from 'react';
+import type { Habit, HabitHistory } from '../types/habit';
+import { getTodayDateString } from '../utils/storage';
+import { generateGoogleCalendarUrl } from '../utils/calendar';
+import { playHabitCompleteSound, playLevelUpSound } from '../utils/audio';
+import confetti from 'canvas-confetti';
 import { 
-  loadHabits, 
-  saveHabits, 
-  loadHistory, 
-  saveHistory, 
-  loadStats, 
-  saveStats, 
-  loadNotificationSchedule, 
-  saveNotificationSchedule,
-  DEFAULT_HABITS,
-  getTodayDateString,
-} from './utils/storage';
-import { checkScheduledHabitAlerts } from './utils/notifications';
-import { downloadIcsFile } from './utils/calendar';
+  Check, 
+  Timer, 
+  Calendar, 
+  Sparkles, 
+  ArrowRight, 
+  Clock, 
+  Flame, 
+  Plus, 
+  Minus, 
+  Sun, 
+  BookOpen, 
+  Moon,
+  Pencil
+} from 'lucide-react';
 
-import { Header } from './components/Header';
-import { TodayView } from './components/TodayView';
-import { SpreadsheetGridView } from './components/SpreadsheetGridView';
-import { TimeBlockingView } from './components/TimeBlockingView';
-import { PanicModal } from './components/PanicModal';
-import { FocusTimerModal } from './components/FocusTimerModal';
-import { NotificationSettingsModal } from './components/NotificationSettingsModal';
-import { HabitEditModal } from './components/HabitEditModal';
-import { BackupModal } from './components/BackupModal';
+interface TodayViewProps {
+  habits: Habit[];
+  history: HabitHistory;
+  onToggleHabitDay: (habitId: string, dateKey: string) => void;
+  onUpdateReductionCount: (habitId: string, dateKey: string, newCount: number) => void;
+  onStartTimerForHabit: (habitId: string) => void;
+  onEditHabit: (habit: Habit) => void;
+  onOpenPanic: () => void;
+  onAddXp: (amount: number) => void;
+}
 
-export const App: React.FC = () => {
-  const [habits, setHabits] = useState<Habit[]>(loadHabits);
-  const [history, setHistory] = useState<HabitHistory>(loadHistory);
-  const [stats, setStats] = useState<UserStats>(loadStats);
-  const [notificationSchedule, setNotificationSchedule] = useState<NotificationSchedule>(loadNotificationSchedule);
+export const TodayView: React.FC<TodayViewProps> = ({
+  habits,
+  history,
+  onToggleHabitDay,
+  onUpdateReductionCount,
+  onStartTimerForHabit,
+  onEditHabit,
+  onOpenPanic,
+  onAddXp,
+}) => {
+  const todayKey = getTodayDateString();
+  const todayRecord = history[todayKey] || {};
 
-  // View state
-  const [currentView, setCurrentView] = useState<'today' | 'spreadsheet' | 'schedule'>('today');
+  const completedHabits = habits.filter((h) => {
+    if (h.type === 'reduction') {
+      const count = todayRecord[h.id]?.count ?? 0;
+      return count >= (h.reductionLimit ?? 1);
+    }
+    return !!todayRecord[h.id]?.completed;
+  });
 
-  // Modals
-  const [isPanicOpen, setIsPanicOpen] = useState<boolean>(false);
-  const [isTimerOpen, setIsTimerOpen] = useState<boolean>(false);
-  const [timerDefaultHabitId, setTimerDefaultHabitId] = useState<string>('');
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false);
-  const [isBackupOpen, setIsBackupOpen] = useState<boolean>(false);
-  const [isHabitEditOpen, setIsHabitEditOpen] = useState<boolean>(false);
-  const [habitToEdit, setHabitToEdit] = useState<Habit | null>(null);
+  const completionPercent = habits.length > 0
+    ? Math.round((completedHabits.length / habits.length) * 100)
+    : 0;
 
-  // Notification alert tracker
-  const alertedKeysRef = useRef<Set<string>>(new Set());
+  const nextBestHabit = habits.find((h) => {
+    if (h.type === 'reduction') {
+      const count = todayRecord[h.id]?.count ?? 0;
+      return count < (h.reductionLimit ?? 1);
+    }
+    return !todayRecord[h.id]?.completed;
+  });
 
-  // Persistence effects
-  useEffect(() => {
-    saveHabits(habits);
-  }, [habits]);
+  const handleToggle = (habit: Habit) => {
+    const wasCompleted = !!todayRecord[habit.id]?.completed;
+    onToggleHabitDay(habit.id, todayKey);
 
-  useEffect(() => {
-    saveHistory(history);
-  }, [history]);
+    if (!wasCompleted) {
+      playHabitCompleteSound();
+      onAddXp(50);
 
-  useEffect(() => {
-    saveStats(stats);
-  }, [stats]);
-
-  useEffect(() => {
-    saveNotificationSchedule(notificationSchedule);
-  }, [notificationSchedule]);
-
-  // Periodic notification checker (every 30 seconds)
-  useEffect(() => {
-    const timer = setInterval(() => {
-      checkScheduledHabitAlerts(habits, alertedKeysRef.current);
-    }, 30000);
-
-    return () => clearInterval(timer);
-  }, [habits]);
-
-  // Streak verification on load
-  useEffect(() => {
-    const todayKey = getTodayDateString();
-    if (stats.lastActiveDate !== todayKey) {
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayKey = yesterday.toISOString().slice(0, 10);
-      const yesterdayRecord = history[yesterdayKey] || {};
-      const completedYesterday = habits.filter((h) => yesterdayRecord[h.id]?.completed).length;
-
-      if (completedYesterday === 0 && stats.lastActiveDate < yesterdayKey) {
-        if (stats.streakFreezes > 0) {
-          setStats((prev) => ({
-            ...prev,
-            streakFreezes: prev.streakFreezes - 1,
-            lastActiveDate: todayKey,
-          }));
-        } else {
-          setStats((prev) => ({
-            ...prev,
-            currentStreak: 1,
-            lastActiveDate: todayKey,
-          }));
-        }
-      } else {
-        setStats((prev) => ({
-          ...prev,
-          lastActiveDate: todayKey,
-        }));
+      if (completedHabits.length + 1 >= habits.length) {
+        playLevelUpSound();
+        confetti({
+          particleCount: 150,
+          spread: 90,
+          origin: { y: 0.6 },
+        });
+        onAddXp(200);
       }
     }
-  }, []);
-
-  // Handlers
-  const handleAddXp = (amount: number) => {
-    setStats((prev) => {
-      const newXp = prev.xp + amount;
-      let newLevel = prev.level;
-      if (newXp >= 2800) newLevel = 5;
-      else if (newXp >= 1600) newLevel = 4;
-      else if (newXp >= 800) newLevel = 3;
-      else if (newXp >= 300) newLevel = 2;
-      return {
-        ...prev,
-        xp: newXp,
-        level: newLevel,
-        totalCompletions: prev.totalCompletions + 1,
-      };
-    });
   };
 
-  const handleToggleHabitDay = (habitId: string, dateKey: string) => {
-    setHistory((prev) => {
-      const dayRecord = { ...(prev[dateKey] || {}) };
-      const current = dayRecord[habitId] || { completed: false };
-      dayRecord[habitId] = {
-        ...current,
-        completed: !current.completed,
-      };
-      return {
-        ...prev,
-        [dateKey]: dayRecord,
-      };
-    });
+  const handleIncrementReduction = (habit: Habit) => {
+    const current = todayRecord[habit.id]?.count ?? 0;
+    const next = current + 1;
+    const target = habit.reductionLimit ?? 1;
+    onUpdateReductionCount(habit.id, todayKey, next);
+    if (current < target && next >= target) {
+      playHabitCompleteSound();
+      onAddXp(50);
+    }
   };
 
-  const handleUpdateReductionCount = (habitId: string, dateKey: string, newCount: number) => {
-    setHistory((prev) => {
-      const dayRecord = { ...(prev[dateKey] || {}) };
-      const current = dayRecord[habitId] || { completed: false };
-      dayRecord[habitId] = {
-        ...current,
-        count: newCount,
-        completed: newCount >= 1,
-      };
-      return {
-        ...prev,
-        [dateKey]: dayRecord,
-      };
-    });
+  const handleDecrementReduction = (habit: Habit) => {
+    const current = todayRecord[habit.id]?.count ?? 0;
+    const next = Math.max(0, current - 1);
+    onUpdateReductionCount(habit.id, todayKey, next);
   };
 
-  const handleStartTimerForHabit = (habitId: string) => {
-    setTimerDefaultHabitId(habitId);
-    setIsTimerOpen(true);
-  };
+  const morningHabits = habits.filter((h) => h.category === 'morning' || h.category === 'mindfulness');
+  const learningHabits = habits.filter((h) => h.category === 'learning');
+  const nightHabits = habits.filter((h) => h.category === 'health' || h.category === 'night');
 
-  const handleTimerCompleteHabit = (habitId: string) => {
-    const todayKey = getTodayDateString();
-    handleToggleHabitDay(habitId, todayKey);
-  };
+  const renderHabitCard = (habit: Habit) => {
+    const isReduction = habit.type === 'reduction';
+    const reductionCount = todayRecord[habit.id]?.count ?? 0;
+    const isCompleted = isReduction
+      ? reductionCount >= (habit.reductionLimit ?? 1)
+      : !!todayRecord[habit.id]?.completed;
 
-  const handleSaveHabit = (newOrEditedHabit: Habit) => {
-    setHabits((prev) => {
-      const exists = prev.some((h) => h.id === newOrEditedHabit.id);
-      if (exists) {
-        return prev.map((h) => (h.id === newOrEditedHabit.id ? newOrEditedHabit : h));
-      }
-      return [...prev, newOrEditedHabit];
-    });
-  };
+    return (
+      <div
+        key={habit.id}
+        className={`relative p-4 rounded-2xl border transition-all duration-200 ${
+          isCompleted
+            ? 'bg-slate-900/60 border-emerald-500/30'
+            : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 shadow-md'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start space-x-3 flex-1 min-w-0">
+            {!isReduction ? (
+              <button
+                onClick={() => handleToggle(habit)}
+                className={`w-7 h-7 rounded-xl shrink-0 flex items-center justify-center transition-all ${
+                  isCompleted
+                    ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/40 scale-105'
+                    : 'border-2 border-slate-700 bg-slate-800/80 hover:border-indigo-500 text-transparent'
+                }`}
+              >
+                <Check className={`w-4 h-4 stroke-[3] ${isCompleted ? 'opacity-100' : 'opacity-0'}`} />
+              </button>
+            ) : (
+              <div className="shrink-0 flex items-center space-x-1 bg-slate-800 rounded-lg p-1 border border-slate-700">
+                <button
+                  onClick={() => handleDecrementReduction(habit)}
+                  className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700"
+                  title="Уменьшить"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className={`font-mono text-xs px-1.5 font-bold ${
+                  reductionCount >= (habit.reductionLimit ?? 1) ? 'text-emerald-400' : 'text-amber-300'
+                }`}>
+                  {reductionCount} / {habit.reductionLimit ?? 1}
+                </span>
+                <button
+                  onClick={() => handleIncrementReduction(habit)}
+                  className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700"
+                  title="Увеличить"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
-  const handleResetToDefaults = () => {
-    setHabits(DEFAULT_HABITS);
-    saveHabits(DEFAULT_HABITS);
-  };
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center space-x-2">
+                <span className="text-xs font-mono font-bold text-slate-400">#{habit.number}</span>
+                <h3 className={`text-sm font-semibold truncate ${
+                  isCompleted ? 'text-slate-400 line-through' : 'text-white'
+                }`}>
+                  {habit.name}
+                </h3>
+              </div>
 
-  const handleDataReloaded = () => {
-    setHabits(loadHabits());
-    setHistory(loadHistory());
-    setStats(loadStats());
-    setNotificationSchedule(loadNotificationSchedule());
-  };
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
-      
-      {/* Top Header */}
-      <Header
-        stats={stats}
-        currentView={currentView}
-        onViewChange={setCurrentView}
-        onOpenPanic={() => setIsPanicOpen(true)}
-        onOpenTimer={() => {
-          setTimerDefaultHabitId(habits[0]?.id || '');
-          setIsTimerOpen(true);
-        }}
-        onOpenNotifications={() => setIsNotificationsOpen(true)}
-        onOpenBackup={() => setIsBackupOpen(true)}
-        onAddHabit={() => {
-          setHabitToEdit(null);
-          setIsHabitEditOpen(true);
-        }}
-        onDownloadIcs={() => downloadIcsFile(habits)}
-      />
+              {habit.description && (
+                <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">{habit.description}</p>
+              )}
 
-      {/* Main Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
-        {currentView === 'today' && (
-          <TodayView
-            habits={habits}
-            history={history}
-            onToggleHabitDay={handleToggleHabitDay}
-            onUpdateReductionCount={handleUpdateReductionCount}
-            onStartTimerForHabit={handleStartTimerForHabit}
-            onEditHabit={(habit) => {
-              setHabitToEdit(habit);
-              setIsHabitEditOpen(true);
-            }}
-            onOpenPanic={() => setIsPanicOpen(true)}
-            onAddXp={handleAddXp}
-          />
-        )}
+              {habit.microStep && !isCompleted && (
+                <div className="mt-2 text-[11px] text-indigo-300 bg-indigo-950/40 border border-indigo-800/30 px-2 py-1 rounded-lg inline-flex items-center space-x-1">
+                  <Sparkles className="w-3 h-3 text-indigo-400 shrink-0" />
+                  <span>Микро-шаг: «{habit.microStep}»</span>
+                </div>
+              )}
+            </div>
+          </div>
 
-        {currentView === 'spreadsheet' && (
-          <SpreadsheetGridView
-            habits={habits}
-            history={history}
-            onToggleHabitDay={handleToggleHabitDay}
-            onAddXp={handleAddXp}
-          />
-        )}
+          <div className="flex items-center space-x-1 shrink-0">
+            {habit.scheduledTime && (
+              <span className="text-[11px] text-slate-400 font-mono flex items-center mr-1">
+                <Clock className="w-3 h-3 mr-1 text-slate-400" />
+                {habit.scheduledTime}
+              </span>
+            )}
 
-        {currentView === 'schedule' && (
-          <TimeBlockingView
-            habits={habits}
-            onStartTimerForHabit={handleStartTimerForHabit}
-          />
-        )}
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>ApexHabit OS • Дисциплина и баракат</span>
-          <div className="flex items-center space-x-3">
             <button
-              onClick={() => setIsBackupOpen(true)}
-              className="hover:text-slate-300 transition"
+              onClick={() => onEditHabit(habit)}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition"
+              title="Изменить цель / название"
             >
-              Резервная копия
+              <Pencil className="w-3.5 h-3.5 text-amber-400" />
             </button>
-            <span>•</span>
-            <button
-              onClick={() => setIsNotificationsOpen(true)}
-              className="hover:text-slate-300 transition"
+
+            {habit.type === 'timer' && (
+              <button
+                onClick={() => onStartTimerForHabit(habit.id)}
+                className="p-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition"
+                title={`Запустить таймер на ${habit.targetMinutes || 25} мин`}
+              >
+                <Timer className="w-4 h-4" />
+              </button>
+            )}
+
+            <a
+              href={generateGoogleCalendarUrl(habit)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700 transition"
+              title="Добавить в Google Календарь"
             >
-              Уведомления
-            </button>
-            <span>•</span>
-            <button
-              onClick={() => downloadIcsFile(habits)}
-              className="hover:text-slate-300 transition"
-            >
-              Скачать .ics
-            </button>
+              <Calendar className="w-4 h-4 text-emerald-400" />
+            </a>
           </div>
         </div>
-      </footer>
+      </div>
+    );
+  };
+  return (
+    <div className="space-y-6">
+      <div className="relative overflow-hidden bg-gradient-to-br from-indigo-950/80 via-slate-900 to-slate-950 border border-indigo-900/40 rounded-3xl p-6 shadow-2xl">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-semibold mb-2">
+              <Flame className="w-3.5 h-3.5 text-amber-400 fill-amber-400/40" />
+              <span>Протокол выполнения на сегодня</span>
+            </div>
+            <h2 className="text-2xl font-black text-white tracking-tight">
+              Выполнено {completedHabits.length} из {habits.length} привычек
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              «Самые любимые дела перед Аллахом — те, которые совершаются постоянно, даже если их немного».
+            </p>
+          </div>
 
-      {/* Modals */}
-      <PanicModal
-        isOpen={isPanicOpen}
-        onClose={() => setIsPanicOpen(false)}
-        habits={habits}
-        onCompleteHabit={(habitId) => {
-          const todayKey = getTodayDateString();
-          handleToggleHabitDay(habitId, todayKey);
-        }}
-        onAddXp={handleAddXp}
-      />
+          <div className="flex items-center space-x-4">
+            <div className="text-right">
+              <span className="text-3xl font-mono font-black text-white">{completionPercent}%</span>
+              <span className="block text-[11px] text-slate-400 uppercase tracking-wider">Прогресс</span>
+            </div>
+            <div className="w-20 h-20 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center p-2">
+              <div className="w-full h-full rounded-xl bg-gradient-to-tr from-indigo-600 to-pink-500 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-600/40">
+                {completionPercent === 100 ? '👑 100%' : `${completedHabits.length}/${habits.length}`}
+              </div>
+            </div>
+          </div>
+        </div>
 
-      <FocusTimerModal
-        isOpen={isTimerOpen}
-        onClose={() => setIsTimerOpen(false)}
-        habits={habits}
-        defaultHabitId={timerDefaultHabitId}
-        onCompleteHabit={handleTimerCompleteHabit}
-        onAddXp={handleAddXp}
-      />
+        <div className="w-full h-2 bg-slate-800/80 rounded-full mt-4 overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full transition-all duration-500"
+            style={{ width: `${completionPercent}%` }}
+          />
+        </div>
+      </div>
 
-      <NotificationSettingsModal
-        isOpen={isNotificationsOpen}
-        onClose={() => setIsNotificationsOpen(false)}
-        schedule={notificationSchedule}
-        onSaveSchedule={setNotificationSchedule}
-      />
+      {nextBestHabit && (
+        <div className="bg-gradient-to-r from-rose-950/60 via-slate-900 to-indigo-950/60 border border-rose-800/40 rounded-3xl p-5 shadow-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center space-x-3">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
+                <Sparkles className="w-6 h-6 animate-pulse" />
+              </div>
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-400 block">
+                  Следующее лучшее действие
+                </span>
+                <h3 className="text-lg font-bold text-white">
+                  #{nextBestHabit.number} - {nextBestHabit.name}
+                </h3>
+                {nextBestHabit.microStep && (
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    Микро-шаг: «{nextBestHabit.microStep}»
+                  </p>
+                )}
+              </div>
+            </div>
 
-      <HabitEditModal
-        isOpen={isHabitEditOpen}
-        onClose={() => setIsHabitEditOpen(false)}
-        habitToEdit={habitToEdit}
-        onSaveHabit={handleSaveHabit}
-        nextNumber={habits.length + 1}
-      />
+            <div className="flex items-center space-x-2 shrink-0">
+              <button
+                onClick={onOpenPanic}
+                className="px-3.5 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-900/40 transition flex items-center space-x-1.5"
+              >
+                <span>Старт за 2 мин</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
 
-      <BackupModal
-        isOpen={isBackupOpen}
-        onClose={() => setIsBackupOpen(false)}
-        onResetToDefaults={handleResetToDefaults}
-        onDataReloaded={handleDataReloaded}
-      />
+              {nextBestHabit.type === 'timer' && (
+                <button
+                  onClick={() => onStartTimerForHabit(nextBestHabit.id)}
+                  className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow transition flex items-center space-x-1.5"
+                >
+                  <Timer className="w-3.5 h-3.5" />
+                  <span>Старт {nextBestHabit.targetMinutes || 25} мин</span>
+                </button>
+              )}
 
+              {nextBestHabit.type !== 'reduction' && (
+                <button
+                  onClick={() => handleToggle(nextBestHabit)}
+                  className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow transition"
+                  title="Отметить выполненным"
+                >
+                  <Check className="w-4 h-4 stroke-[3]" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {morningHabits.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center space-x-2 text-amber-400">
+            <Sun className="w-5 h-5" />
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
+              Утро и обязательное поклонение
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {morningHabits.map(renderHabitCard)}
+          </div>
+        </div>
+      )}
+
+      {learningHabits.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center space-x-2 text-indigo-400">
+            <BookOpen className="w-5 h-5" />
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
+              Коран и арабский язык (Цель: 400 слов)
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {learningHabits.map(renderHabitCard)}
+          </div>
+        </div>
+      )}
+
+      {nightHabits.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center space-x-2 text-purple-400">
+            <Moon className="w-5 h-5" />
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
+              Воспитание нафса, благочестие и защита от харама
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {nightHabits.map(renderHabitCard)}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
-
-export default App;
